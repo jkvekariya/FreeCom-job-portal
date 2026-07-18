@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String             @id @default(uuid())
+  userName             String
+  email                String             @unique
+  password             String
+  education            String?
+  resumeUrl            String?
+  resumeName           String?
+  position             String?
+  programmingLanguages String?
+  currentCompany       String?
+  phone                String?
+  location             String?
+  about                String?
+  experience           String?
+  role                 String             @default("user")
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  applications         Application[]
+  communityComments    CommunityComment[]
+  communityPosts       CommunityPost[]
+  communityVotes       CommunityVote[]
+  receivedMessages     Message[]          @relation("ReceivedUserMessages")
+  sentMessages         Message[]          @relation("SentUserMessages")
+  notifications        Notification[]
+  savedJobs            SavedJob[]
+}
+
+model Company {
+  id                String             @id @default(uuid())
+  companyName       String
+  email             String             @unique
+  password          String
+  website           String?
+  otherUrls         String?
+  location          String?
+  country           String?
+  contactNumber     String?
+  size              String?
+  founded           String?
+  industry          String?
+  about             String?
+  culture           String?
+  role              String             @default("company")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  communityComments CommunityComment[]
+  communityPosts    CommunityPost[]
+  communityVotes    CommunityVote[]
+  jobs              Job[]
+  receivedMessages  Message[]          @relation("ReceivedCompanyMessages")
+  sentMessages      Message[]          @relation("SentCompanyMessages")
+  notifications     Notification[]
+}
+
+model Job {
+  id           String        @id @default(uuid())
+  title        String
+  companyName  String
+  location     String?
+  type         String        @default("full-time")
+  salary       String?
+  experience   String?
+  skills       String?
+  description  String?
+  isRemote     Boolean       @default(false)
+  status       String        @default("Active")
+  companyId    String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  applications Application[]
+  savedByUsers SavedJob[]
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+}
+
+model Application {
+  id            String   @id @default(uuid())
+  jobId         String
+  userId        String
+  status        String   @default("Pending")
+  experience    String?
+  education     String?
+  languages     String?
+  resumeUrl     String?
+  resumeName    String?
+  notes         String?
+  phone         String?
+  interviewDate String?
+  interviewTime String?
+  interviewLink String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  job           Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, userId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String?
+  companyId String?
+  message   String
+  type      String   @default("alert")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Message {
+  id                String   @id @default(uuid())
+  content           String
+  senderUserId      String?
+  senderCompanyId   String?
+  receiverUserId    String?
+  receiverCompanyId String?
+  createdAt         DateTime @default(now())
+  receiverCompany   Company? @relation("ReceivedCompanyMessages", fields: [receiverCompanyId], references: [id], onDelete: Cascade)
+  receiverUser      User?    @relation("ReceivedUserMessages", fields: [receiverUserId], references: [id], onDelete: Cascade)
+  senderCompany     Company? @relation("SentCompanyMessages", fields: [senderCompanyId], references: [id], onDelete: Cascade)
+  senderUser        User?    @relation("SentUserMessages", fields: [senderUserId], references: [id], onDelete: Cascade)
+}
+
+model CommunityPost {
+  id        String             @id @default(uuid())
+  title     String
+  content   String
+  category  String             @default("General")
+  userId    String?
+  companyId String?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  comments  CommunityComment[]
+  company   Company?           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes     CommunityVote[]
+}
+
+model CommunityComment {
+  id        String        @id @default(uuid())
+  content   String
+  postId    String
+  userId    String?
+  companyId String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  company   Company?      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CommunityVote {
+  id        String        @id @default(uuid())
+  type      String
+  postId    String
+  userId    String?
+  companyId String?
+  createdAt DateTime      @default(now())
+  company   Company?      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SavedJob {
+  id        String   @id @default(uuid())
+  userId    String
+  jobId     String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  email     String
+  role      String // "user" or "company"
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
